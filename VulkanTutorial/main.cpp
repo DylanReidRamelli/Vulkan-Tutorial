@@ -79,6 +79,13 @@ private:
     VkDebugUtilsMessengerEXT debugMessenger;
     VkSurfaceKHR surface;
 
+    // Swap Chain members
+    VkSwapchainKHR swapChain;
+    std::vector<VkImage> swapChainImages;
+    VkFormat swapChainImageFormat;
+    VkExtent2D swapChainExtent;
+    //
+
     VkPhysicalDevice physicalDevice = VK_NULL_HANDLE;
 
     VkDevice device;
@@ -110,6 +117,10 @@ private:
         VkSurfaceFormatKHR surfaceFormat = chooseSwapSurfaceFormat(swapChainSupport.formats);
         VkPresentModeKHR presentMode = chooseSwapPresentMode(swapChainSupport.presentModes);
         VkExtent2D extent = chooseSwapExtent(swapChainSupport.capabilities);
+
+        // Store format and extent. Need them later
+        swapChainImageFormat = surfaceFormat.format;
+        swapChainExtent = extent;
 
 
         uint32_t imageCount = swapChainSupport.capabilities.minImageCount + 1;
@@ -149,6 +160,35 @@ private:
             createInfo.queueFamilyIndexCount = 0; // optional
             createInfo.pQueueFamilyIndices = nullptr; // optional
         }
+
+        // If you want to transform the image orientation that you are presenting.
+        createInfo.preTransform = swapChainSupport.capabilities.currentTransform;
+
+        // Used if you want to blend the alpha channel of the window with other windows int the window system.
+        createInfo.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
+
+        createInfo.presentMode = presentMode;
+        // Best performance by enabling clipping. 
+        // We don't care about the color of pixels that are obscured, 
+        // for example because another window is in front of them
+        createInfo.clipped = VK_TRUE;
+
+        // Assuming we only ever need one swap chain. 
+        createInfo.oldSwapchain = VK_NULL_HANDLE;
+
+        if(vkCreateSwapchainKHR(device, &createInfo, nullptr, &swapChain) != VK_SUCCESS){
+            throw std::runtime_error("failed to create the swapchain.");
+        }
+
+
+        // Because the swapchain imagecount can change with different swapchains 
+        // we'll get the numeber again here. If instead of nullptr we give the swapChainImages handle then
+        // it will populate that.
+        vkGetSwapchainImagesKHR(device, swapChain, &imageCount, nullptr);
+        swapChainImages.resize(imageCount);
+
+        // Call it again to retrieve the handles.
+        vkGetSwapchainImagesKHR(device, swapChain, &imageCount, swapChainImages.data());
 
     }
 
@@ -413,6 +453,8 @@ private:
 
         int i = 0;
         for (const auto& queueFamily : queueFamilies) {
+
+            std::cout << "kjhbdskfjhvb";
 
             if (queueFamily.queueFlags & VK_QUEUE_GRAPHICS_BIT) {
                 indices.graphicsFamily = i;
