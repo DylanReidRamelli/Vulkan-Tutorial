@@ -86,6 +86,10 @@ private:
     VkExtent2D swapChainExtent;
     //
 
+
+    // ImageView
+    std::vector<VkImageView> swapChainImageViews;
+
     VkPhysicalDevice physicalDevice = VK_NULL_HANDLE;
 
     VkDevice device;
@@ -108,8 +112,42 @@ private:
         pickPhysicalDevice();
         createLogicalDevice();
         createSwapChain();
+        createImageViews();
     }
 
+
+    void createImageViews(){
+        swapChainImageViews.resize(swapChainImages.size());
+        for(size_t i = 0; i < swapChainImages.size(); i++){
+            VkImageViewCreateInfo createInfo{};
+            createInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+            createInfo.image = swapChainImages[i];
+            createInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
+            createInfo.format = swapChainImageFormat;
+
+            // This is default value. But you can map to different values to create for example
+            // monochrome effect or constant values to some components. TODO: TEST different values.
+            createInfo.components.r = VK_COMPONENT_SWIZZLE_IDENTITY;
+            createInfo.components.g = VK_COMPONENT_SWIZZLE_IDENTITY;
+            createInfo.components.b = VK_COMPONENT_SWIZZLE_IDENTITY;
+            createInfo.components.a = VK_COMPONENT_SWIZZLE_IDENTITY;
+
+
+            // Used if you have images that have multiple levels such as mipmap levels.
+            // If you were working on a stereographic 3D application 
+            // then you would create a swap chain with multiple layers.
+            createInfo.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+            createInfo.subresourceRange.baseMipLevel = 0;
+            createInfo.subresourceRange.levelCount = 1;
+            createInfo.subresourceRange.baseArrayLayer = 0;
+            createInfo.subresourceRange.layerCount = 1;
+
+            if(vkCreateImageView(device, &createInfo, nullptr, &swapChainImageViews[i]) != VK_SUCCESS){
+                throw std::runtime_error("failed to create image views");
+            }
+
+        }
+    }
 
     void createSwapChain(){
         SwapChainSupportDetails swapChainSupport = querySwapChainSupport(physicalDevice);
@@ -209,6 +247,12 @@ private:
             DestroyDebugUtilsMessengerEXT(instance, debugMessenger, nullptr);
         }
 
+
+        // Need to delete is ourselves.
+        for(auto imageView : swapChainImageViews){
+            vkDestroyImageView(device, imageView, nullptr);
+        }
+
         vkDestroySurfaceKHR(instance, surface, nullptr);
         vkDestroyInstance(instance, nullptr);
         vkDestroyDevice(device, nullptr);
@@ -252,7 +296,7 @@ private:
         }
 
         if (vkCreateInstance(&createInfo, nullptr, &instance) != VK_SUCCESS) {
-            throw std::runtime_error("failed to create instance!");
+            throw std::runtime_error("failed to create instance!");\
         }
     }
 
