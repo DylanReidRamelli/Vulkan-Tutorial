@@ -4,6 +4,7 @@
 #include <set>
 #include <string>
 #include <vulkan/vulkan_core.h>
+#include <fstream>
 #define GLFW_INCLUDE_VULKAN
 #include <GLFW/glfw3.h>
 
@@ -113,6 +114,31 @@ private:
         createLogicalDevice();
         createSwapChain();
         createImageViews();
+        createGraphicsPipeline();
+    }
+
+
+    static std::vector<char> readFile(const std::string& filename) {
+        std::ifstream file(filename, std::ios::ate | std::ios::binary);
+    
+        if (!file.is_open()) {
+            throw std::runtime_error("failed to open file!");
+        }
+        size_t fileSize = (size_t) file.tellg();
+        std::vector<char> buffer(fileSize);
+        file.seekg(0);
+        file.read(buffer.data(), fileSize);
+        file.close();
+
+        return buffer;
+
+    }
+
+
+    void createGraphicsPipeline(){
+        auto vertShaderCode = readFile("compiled_shaders/vert.spv");
+        auto fragShaderCode = readFile("compiled_shaders/frag.spv");
+
     }
 
 
