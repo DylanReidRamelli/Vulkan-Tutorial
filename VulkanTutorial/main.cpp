@@ -1,3 +1,5 @@
+#include <__config>
+#include <_types/_uint32_t.h>
 #include <algorithm>
 #include <cstdint>
 #include <limits>
@@ -139,6 +141,50 @@ private:
         auto vertShaderCode = readFile("compiled_shaders/vert.spv");
         auto fragShaderCode = readFile("compiled_shaders/frag.spv");
 
+        std::cout << "Vertex shader size"<< vertShaderCode.size();
+        std::cout << "Fragment shader size"<< fragShaderCode.size();
+
+        VkShaderModule vertexShaderModule = createShaderModule(vertShaderCode);
+        VkShaderModule fragShaderModule = createShaderModule(fragShaderCode);
+
+
+        // Vertex shader createInfo
+        VkPipelineShaderStageCreateInfo vertShaderStageCreateInfo{};
+        vertShaderStageCreateInfo.sType =  VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+        // Enum value for each of the graphics stages, vertex, tesselation, geometry...
+        vertShaderStageCreateInfo.stage = VK_SHADER_STAGE_VERTEX_BIT;
+        vertShaderStageCreateInfo.module = vertexShaderModule;
+        // Specify entry point of the vertex shader code.
+        vertShaderStageCreateInfo.pName = "main";
+
+
+        // Fragment Shader CreateInfo
+        VkPipelineShaderStageCreateInfo fragShaderStageCreateInfo{};
+        fragShaderStageCreateInfo.sType =  VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+        // Enum value for each of the graphics stages, vertex, tesselation, geometry...
+        fragShaderStageCreateInfo.stage = VK_SHADER_STAGE_FRAGMENT_BIT;
+        fragShaderStageCreateInfo.module = fragShaderModule;
+        // Specify entry point of the vertex shader code.
+        fragShaderStageCreateInfo.pName = "main";
+
+        VkPipelineShaderStageCreateInfo shaderStages[] = {vertShaderStageCreateInfo, fragShaderStageCreateInfo};
+
+
+        vkDestroyShaderModule(device, vertexShaderModule, nullptr);
+        vkDestroyShaderModule(device, fragShaderModule, nullptr);
+
+    }
+
+    VkShaderModule createShaderModule(const std::vector<char> &code){
+        VkShaderModuleCreateInfo createInfo{};
+        createInfo.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
+        createInfo.codeSize = code.size();
+        createInfo.pCode = reinterpret_cast<const uint32_t*>(code.data());
+        VkShaderModule shaderModule;
+        if(vkCreateShaderModule(device, &createInfo, nullptr, &shaderModule) != VK_SUCCESS){
+            throw std::runtime_error("couldnt create shader module!");
+        }
+        return shaderModule;
     }
 
 
@@ -269,19 +315,22 @@ private:
     }
 
     void cleanup() {
+        for (auto imageView : swapChainImageViews) {
+            vkDestroyImageView(device, imageView, nullptr);
+        }
+
+
+        // Need to destroy the swapchain before the device.
+        vkDestroySwapchainKHR(device, swapChain, nullptr);
+        vkDestroyDevice(device, nullptr);
+
         if (enableValidationLayers) {
             DestroyDebugUtilsMessengerEXT(instance, debugMessenger, nullptr);
         }
 
-
-        // Need to delete is ourselves.
-        for(auto imageView : swapChainImageViews){
-            vkDestroyImageView(device, imageView, nullptr);
-        }
-
         vkDestroySurfaceKHR(instance, surface, nullptr);
         vkDestroyInstance(instance, nullptr);
-        vkDestroyDevice(device, nullptr);
+
         glfwDestroyWindow(window);
 
         glfwTerminate();
@@ -303,8 +352,16 @@ private:
         VkInstanceCreateInfo createInfo{};
         createInfo.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
         createInfo.pApplicationInfo = &appInfo;
+        createInfo.flags |= VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
 
         auto extensions = getRequiredExtensions();
+
+
+        #ifdef __APPLE__
+        extensions.emplace_back(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
+        createInfo.enabledExtensionCount = (uint32_t) extensions.size();
+        createInfo.ppEnabledExtensionNames = extensions.data();
+        #endif
         createInfo.enabledExtensionCount = static_cast<uint32_t>(extensions.size());
         createInfo.ppEnabledExtensionNames = extensions.data();
 
@@ -523,8 +580,6 @@ private:
 
         int i = 0;
         for (const auto& queueFamily : queueFamilies) {
-
-            std::cout << "kjhbdskfjhvb";
 
             if (queueFamily.queueFlags & VK_QUEUE_GRAPHICS_BIT) {
                 indices.graphicsFamily = i;
