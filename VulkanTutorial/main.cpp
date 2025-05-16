@@ -89,8 +89,13 @@ private:
     VkExtent2D swapChainExtent;
     //
 
+
+    // RenderPass
+    VkRenderPass renderPass;
     // Pipeline layout
     VkPipelineLayout pipelineLayout;
+    // Actual pipeline
+    VkPipeline graphicsPipeline;
 
 
     // ImageView
@@ -120,6 +125,7 @@ private:
         createSwapChain();
         createImageViews();
         createGraphicsPipeline();
+        createRenderPass();
     }
 
 
@@ -137,6 +143,52 @@ private:
 
         return buffer;
 
+    }
+
+    void createRenderPass(){
+        VkAttachmentDescription colorAttachment{};
+        colorAttachment.format = swapChainImageFormat;
+        colorAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
+        // Clear the buffers to black before drawing the new frame.
+        colorAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+        colorAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+        colorAttachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+        colorAttachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+        colorAttachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+        colorAttachment.finalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+
+
+        //Every subpass references one or more of the attachments that we've described
+        //using the structure in the previous sections
+        VkAttachmentReference colorAttachmentRef{};
+        colorAttachmentRef.attachment = 0;
+        colorAttachmentRef.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+
+
+        // pColorAttachment tatkes the refcoloattachment that has as attachment layout 0. Which 
+        // is the same as in the fragment shader.
+        VkSubpassDescription subpass{};
+        subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
+        subpass.colorAttachmentCount = 1;
+        subpass.pColorAttachments = &colorAttachmentRef;
+        /**
+         * 
+            pInputAttachments: Attachments that are read from a shader
+            pResolveAttachments: Attachments used for multisampling color attachments
+            pDepthStencilAttachment: Attachment for depth and stencil data
+            pPreserveAttachments: Attachments that are not used by this subpass, but for which the data must be preserved
+        */
+
+        VkRenderPassCreateInfo renderPassInfo{};
+        renderPassInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
+        renderPassInfo.attachmentCount = 1;
+        renderPassInfo.pAttachments = &colorAttachment;
+        renderPassInfo.subpassCount = 1;
+        renderPassInfo.pSubpasses = &subpass;
+
+        if (vkCreateRenderPass(device, &renderPassInfo, nullptr, &renderPass) != VK_SUCCESS) {
+            throw std::runtime_error("failed to create render pass!");
+        }
     }
 
 
@@ -185,10 +237,6 @@ private:
         vertexInputInfo.pVertexBindingDescriptions = nullptr;
         vertexInputInfo.vertexAttributeDescriptionCount = 0;
         vertexInputInfo.pVertexAttributeDescriptions = nullptr;
-
-
-        vkDestroyShaderModule(device, vertexShaderModule, nullptr);
-        vkDestroyShaderModule(device, fragShaderModule, nullptr);
 
 
         // Fixed Functions
@@ -288,9 +336,39 @@ private:
         pipelineLayoutInfo.pushConstantRangeCount = 0; // Optional
         pipelineLayoutInfo.pPushConstantRanges = nullptr; // Optional
 
-        if(vkCreatePipelineLayout(device, &pipelineLayoutInfo, nullptr, pipelineLayout) != VK_SUCCESS){
+        if(vkCreatePipelineLayout(device, &pipelineLayoutInfo, nullptr, &pipelineLayout) != VK_SUCCESS){
             throw std::runtime_error("failed to create pipeline layout!");
         }
+
+
+        // Graphics Pipeline creation
+        VkGraphicsPipelineCreateInfo pipeLineInfo{};
+        pipeLineInfo.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
+        pipeLineInfo.stageCount = 2;
+        pipeLineInfo.pStages = shaderStages;
+        pipeLineInfo.pVertexInputState = &vertexInputInfo;
+        pipeLineInfo.pInputAssemblyState = &inputAssembly;
+        pipeLineInfo.pViewportState = &viewportState;
+        pipeLineInfo.pRasterizationState = &rasterizer;
+        pipeLineInfo.pMultisampleState = &multisampling;
+        pipeLineInfo.pDepthStencilState = nullptr; // Optional
+        pipeLineInfo.pColorBlendState = &colorBlending;
+        pipeLineInfo.pDynamicState = &dynamicState;
+
+        pipeLineInfo.layout = pipelineLayout;
+        pipeLineInfo.renderPass = renderPass;
+        pipeLineInfo.subpass = 0;
+        pipeLineInfo.basePipelineHandle = VK_NULL_HANDLE; // Optional
+        pipeLineInfo.basePipelineIndex = -1; // Optional
+
+
+        if(vkCreateGraphicsPipelines(device, VK_NULL_HANDLE, 1, &pipeLineInfo, nullptr, &graphicsPipeline)!=VK_SUCCESS){
+            throw std::runtime_error("failed to create graphics pipeline.");
+        }
+
+        vkDestroyShaderModule(device, vertexShaderModule, nullptr);
+        vkDestroyShaderModule(device, fragShaderModule, nullptr);
+
     }
 
     VkShaderModule createShaderModule(const std::vector<char> &code){
@@ -434,7 +512,9 @@ private:
 
     void cleanup() {
 
+        vkDestroyPipeline(device, graphicsPipeline, nullptr);
         vkDestroyPipelineLayout(device, pipelineLayout, nullptr);
+        vkDestroyRenderPass(device, renderPass, nullptr);
 
         for (auto imageView : swapChainImageViews) {
             vkDestroyImageView(device, imageView, nullptr);
