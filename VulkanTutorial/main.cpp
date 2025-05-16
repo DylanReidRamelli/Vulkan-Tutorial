@@ -1,3 +1,4 @@
+#include <__config>
 #include <algorithm>
 #include <cstdint>
 #include <limits>
@@ -87,6 +88,9 @@ private:
     VkFormat swapChainImageFormat;
     VkExtent2D swapChainExtent;
     //
+
+    // Pipeline layout
+    VkPipelineLayout pipelineLayout;
 
 
     // ImageView
@@ -276,6 +280,17 @@ private:
         colorBlending.blendConstants[2] = 0.0f; // Optional
         colorBlending.blendConstants[3] = 0.0f; // Optional
 
+        // Pipeline layout
+        VkPipelineLayoutCreateInfo pipelineLayoutInfo{};
+        pipelineLayoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
+        pipelineLayoutInfo.setLayoutCount = 0; //Optional
+        pipelineLayoutInfo.pSetLayouts = nullptr; // Optional
+        pipelineLayoutInfo.pushConstantRangeCount = 0; // Optional
+        pipelineLayoutInfo.pPushConstantRanges = nullptr; // Optional
+
+        if(vkCreatePipelineLayout(device, &pipelineLayoutInfo, nullptr, pipelineLayout) != VK_SUCCESS){
+            throw std::runtime_error("failed to create pipeline layout!");
+        }
     }
 
     VkShaderModule createShaderModule(const std::vector<char> &code){
@@ -418,6 +433,9 @@ private:
     }
 
     void cleanup() {
+
+        vkDestroyPipelineLayout(device, pipelineLayout, nullptr);
+
         for (auto imageView : swapChainImageViews) {
             vkDestroyImageView(device, imageView, nullptr);
         }
