@@ -1,5 +1,6 @@
 #include <__config>
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <set>
@@ -97,6 +98,9 @@ private:
     // Actual pipeline
     VkPipeline graphicsPipeline;
 
+    // FrameBuffer
+    std::vector<VkFramebuffer> swapChainFrameBuffers;
+
 
     // ImageView
     std::vector<VkImageView> swapChainImageViews;
@@ -124,8 +128,9 @@ private:
         createLogicalDevice();
         createSwapChain();
         createImageViews();
-        createGraphicsPipeline();
         createRenderPass();
+        createGraphicsPipeline();
+        createFrameBuffers();
     }
 
 
@@ -143,6 +148,23 @@ private:
 
         return buffer;
 
+    }
+
+
+    void createFrameBuffers(){
+        swapChainFrameBuffers.resize(swapChainImageViews.size());
+
+        // Iterate through the image views and create framebuffers for them
+        for (size_t i = 0; i < swapChainImageViews.size(); i++){
+            VkImageView attachments[] = {
+                swapChainImageViews[i]
+            };
+
+        VkFramebufferCreateInfo frameBufferInfo{};
+        frameBufferInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
+        frameBufferInfo.renderPass = renderPass;
+        frameBufferInfo.
+        }
     }
 
     void createRenderPass(){
